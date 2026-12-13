@@ -4,6 +4,9 @@ streamlit>=1.36,<2.0
 python-dotenv>=1.0,<2.0
 groq>=0.30,<2.0
 
+# IANA timezone database for zoneinfo on platforms without system tzdata.
+tzdata>=2024.1
+
 # Local semantic retrieval and FAISS vector indexing.
 numpy>=1.26,<3.0
 faiss-cpu>=1.8,<2.0

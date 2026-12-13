@@ -9,7 +9,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from .versions import add_correction_quality_review, add_measurement_observations
+from .versions import (
+    add_correction_quality_review,
+    add_measurement_observations,
+    add_population_foundation,
+)
 
 LEDGER_TABLE = "schema_migrations"
 BASELINE_VERSION = "0000"
@@ -52,6 +56,13 @@ MIGRATIONS: tuple[Migration, ...] = (
         checksum=add_correction_quality_review.CHECKSUM,
         upgrade=add_correction_quality_review.upgrade,
         validate=add_correction_quality_review.validate,
+    ),
+    Migration(
+        version=add_population_foundation.VERSION,
+        name=add_population_foundation.NAME,
+        checksum=add_population_foundation.CHECKSUM,
+        upgrade=add_population_foundation.upgrade,
+        validate=add_population_foundation.validate,
     ),
 )
 
