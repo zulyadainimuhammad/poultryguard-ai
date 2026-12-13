@@ -15,6 +15,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.database import initialise_database  # noqa: E402
+from app.frontend.population_views import render_observed_counts  # noqa: E402
 from app.frontend.ui_components import (  # noqa: E402
     CHART_COLORS,
     apply_design_system,
@@ -33,6 +34,9 @@ from app.frontend.ui_components import (  # noqa: E402
 )
 from app.services.analytics_service import AnalyticsService  # noqa: E402
 from app.services.farm_service import DuplicateRecordError, FarmService  # noqa: E402
+from app.services.population_application_service import (  # noqa: E402
+    PopulationApplicationService,
+)
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -65,6 +69,11 @@ def get_farm_service() -> FarmService:
 @st.cache_resource
 def get_analytics_service() -> AnalyticsService:
     return AnalyticsService()
+
+
+@st.cache_resource
+def get_population_application_service() -> PopulationApplicationService:
+    return PopulationApplicationService()
 
 
 @st.cache_resource
@@ -284,8 +293,22 @@ else:
         "Manage farm records and understand flock performance.",
     )
 
-    tab_dashboard, tab_farms, tab_flocks, tab_records, tab_analytics = st.tabs(
-        ["Dashboard", "Farm Profiles", "Flock Management", "Daily Records", "Analytics"]
+    (
+        tab_dashboard,
+        tab_farms,
+        tab_flocks,
+        tab_records,
+        tab_observed_counts,
+        tab_analytics,
+    ) = st.tabs(
+        [
+            "Dashboard",
+            "Farm Profiles",
+            "Flock Management",
+            "Daily Records",
+            "Observed Counts",
+            "Analytics",
+        ]
     )
 
     # -----------------------------------------------------------------------
@@ -720,6 +743,18 @@ else:
                         }
                     )
                 render_data_table(rows)
+
+    # -----------------------------------------------------------------------
+    # TAB: Observed Counts
+    # -----------------------------------------------------------------------
+
+    with tab_observed_counts:
+        render_observed_counts(
+            get_population_application_service(),
+            farm_id=st.session_state.selected_farm_id,
+            flock_id=st.session_state.selected_flock_id,
+            farm_service=get_farm_service(),
+        )
 
     # -----------------------------------------------------------------------
     # TAB: Analytics

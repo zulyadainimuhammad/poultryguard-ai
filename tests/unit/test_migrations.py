@@ -10,6 +10,7 @@ from app.database.migrations import runner
 from app.database.migrations.versions import (
     add_correction_quality_review,
     add_measurement_observations,
+    add_population_foundation,
 )
 
 
@@ -233,17 +234,17 @@ def test_migration_adopts_baseline_and_applies_schema_once(tmp_path, monkeypatch
         assert runner.migration_status(connection) == {
             "baseline_adoption_required": True,
             "applied_versions": [],
-            "pending_versions": ["0001", "0002"],
+            "pending_versions": ["0001", "0002", "0003"],
         }
 
     with _connect() as connection:
-        assert runner.migrate(connection) == ["0001", "0002"]
+        assert runner.migrate(connection) == ["0001", "0002", "0003"]
 
     with _connect() as connection:
         assert runner.migrate(connection) == []
         status = runner.migration_status(connection)
         assert status["baseline_adoption_required"] is False
-        assert status["applied_versions"] == ["0000", "0001", "0002"]
+        assert status["applied_versions"] == ["0000", "0001", "0002", "0003"]
         assert status["pending_versions"] == []
 
         ledger = connection.execute(
@@ -253,10 +254,11 @@ def test_migration_adopts_baseline_and_applies_schema_once(tmp_path, monkeypatch
             ORDER BY version
             """
         ).fetchall()
-        assert [row[0] for row in ledger] == ["0000", "0001", "0002"]
+        assert [row[0] for row in ledger] == ["0000", "0001", "0002", "0003"]
         assert len(ledger[0][2]) == 64
         assert ledger[1][2] == add_measurement_observations.CHECKSUM
         assert ledger[2][2] == add_correction_quality_review.CHECKSUM
+        assert ledger[3][2] == add_population_foundation.CHECKSUM
         assert ledger[0][3].endswith("Z")
         assert ledger[1][3].endswith("Z")
 
@@ -285,7 +287,7 @@ def test_registered_follow_on_migration_can_extend_adopted_baseline(
     runner.MIGRATIONS = (
         *original,
         runner.Migration(
-            version="0003",
+            version="0005",
             name="add_farm_timezone",
             checksum="2" * 64,
             upgrade=add_farm_timezone,
@@ -294,7 +296,7 @@ def test_registered_follow_on_migration_can_extend_adopted_baseline(
     )
     try:
         with _connect() as connection:
-            assert runner.migrate(connection) == ["0003"]
+            assert runner.migrate(connection) == ["0005"]
             assert "timezone" in {
                 row[1]
                 for row in connection.execute("PRAGMA table_info('farms')").fetchall()
@@ -318,7 +320,7 @@ def test_populated_legacy_database_is_preserved_without_backfill(tmp_path, monke
                 """
             ).fetchall()
         ]
-        assert runner.migrate(connection) == ["0001", "0002"]
+        assert runner.migrate(connection) == ["0001", "0002", "0003"]
 
     with _connect() as connection:
         after = [
@@ -511,7 +513,7 @@ def test_failure_rolls_back_schema_and_ledger(tmp_path, monkeypatch):
     runner.MIGRATIONS = (
         *original,
         runner.Migration(
-            version="0003",
+            version="0005",
             name="injected_failure",
             checksum="1" * 64,
             upgrade=fail_upgrade,
@@ -828,7 +830,7 @@ def test_correction_review_migration_preserves_populated_legacy_and_observation_
 
         runner.MIGRATIONS = registered_migrations
         with _connect() as connection:
-            assert runner.migrate(connection) == ["0002"]
+            assert runner.migrate(connection) == ["0002", "0003"]
             assert connection.execute("SELECT COUNT(*) FROM farms").fetchone()[0] == 1
             assert connection.execute("SELECT COUNT(*) FROM flocks").fetchone()[0] == 1
             assert (
@@ -859,7 +861,7 @@ def test_correction_review_migration_registers_tables_indexes_and_restrict_fks(
     _seed_legacy_rows()
 
     with _connect() as connection:
-        assert runner.migrate(connection) == ["0001", "0002"]
+        assert runner.migrate(connection) == ["0001", "0002", "0003"]
         expected_columns = {
             "measurement_correction_requests": {
                 "request_id",

@@ -4,6 +4,11 @@ import sqlite3
 from collections.abc import Callable
 
 from .connection import get_connection
+from .population_repositories import (
+    MortalityContributionRepository,
+    PopulationOpeningBasisRepository,
+    PopulationRepository,
+)
 from .repositories import (
     DailyRecordRepository,
     FarmRepository,
@@ -45,6 +50,9 @@ class UnitOfWork:
         )
         self.measurement_quality_review_events: MeasurementQualityReviewEventRepository
         self.measurement_queries: MeasurementQueryRepository
+        self.population_openings: PopulationOpeningBasisRepository
+        self.mortality_contributions: MortalityContributionRepository
+        self.population: PopulationRepository
 
     @property
     def connection(self) -> sqlite3.Connection:
@@ -81,6 +89,9 @@ class UnitOfWork:
             MeasurementQualityReviewEventRepository(connection=connection)
         )
         self.measurement_queries = MeasurementQueryRepository(connection=connection)
+        self.population_openings = PopulationOpeningBasisRepository(connection)
+        self.mortality_contributions = MortalityContributionRepository(connection)
+        self.population = PopulationRepository(connection)
         return self
 
     def __exit__(self, exc_type, exc_value, traceback) -> bool | None:
@@ -92,7 +103,30 @@ class UnitOfWork:
 
         try:
             if exc_type is None:
-                connection.commit()
+                try:
+                    population_schema = connection.execute(
+                        """SELECT 1 FROM sqlite_master
+                           WHERE type = 'table'
+                             AND name = 'population_projection_write_intents'"""
+                    ).fetchone()
+                    if population_schema is not None:
+                        unresolved = connection.execute(
+                            "SELECT intent_id FROM population_projection_write_intents "
+                            "WHERE status = 'pending' LIMIT 1"
+                        ).fetchone()
+                        active = connection.execute(
+                            "SELECT intent_id FROM "
+                            "population_projection_write_intent_current LIMIT 1"
+                        ).fetchone()
+                        if unresolved is not None or active is not None:
+                            raise RuntimeError(
+                                "UnitOfWork cannot commit unresolved population "
+                                "projection intents."
+                            )
+                    connection.commit()
+                except BaseException:
+                    connection.rollback()
+                    raise
             else:
                 connection.rollback()
         finally:

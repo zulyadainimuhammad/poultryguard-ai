@@ -7,6 +7,7 @@ from .measurement_query_service import (
     AmbiguousMeasurementError,
     MeasurementQueryService,
 )
+from .population_application_service import PopulationApplicationService
 
 __all__ = [
     "MeasurementObservationService",
@@ -14,4 +15,5 @@ __all__ = [
     "MeasurementQualityReviewService",
     "MeasurementQueryService",
     "AmbiguousMeasurementError",
+    "PopulationApplicationService",
 ]
